@@ -10,6 +10,11 @@ time with sunrise/sunset and first/last light for the arrival day,
 arrival-time weather from each country's official service, road news with
 sources, and parking / fuel / weigh stops with backups.
 
+**Open in Safari (standalone, no account):**
+https://nawap125.github.io/preplan/ — Add to Home Screen for an
+app-like icon. Loads/settings save in that browser (localStorage);
+nothing is uploaded to a Preplan server, because there isn't one.
+
 **Planning only — not truck GPS.** Truck restrictions come from
 OpenStreetMap tags where they exist. Verify signs, clearances, and your
 ELD before and while driving.
@@ -53,9 +58,9 @@ keys/licenses; the app shows them per layer under Settings → Sources.
 - Road news: web publishers (corroborated across sources), NWS alerts,
   USDOT WZDx state-DOT work-zone feeds, DriveBC Open511.
 - Fuel: EIA weekly diesel (US + regions); FRED republication as a check.
-- Map views toggle inside the app (Regular/Light/Dark/Grayscale).
-  Satellite imagery is not available in the Muse map and no substitute
-  tile source is used, so there is no satellite view or handoff.
+- Map views toggle inside the app (Regular/Light/Dark/Grayscale, plus
+  Satellite in the standalone build via Esri World Imagery; the Muse
+  map has no satellite).
 - Links only (no data pulled): Google Maps (directions, reviews), Apple
   Maps, FHWA road conditions, NRCan diesel, FMCSA hours summary.
 
@@ -68,12 +73,35 @@ Nominatim services are community infrastructure, not production hosting.
 
 ## Running it
 
-Preplan is built as a Muse web artifact (React client + typed server
-actions + SQLite) and depends on the Muse space runtime
-(`@hatch/space-sdk`: map, inference, web search, action hosting), which is
-not published to npm and is therefore not listed in `package.json`. This
-repository is the full source for review and for running inside that
-runtime; it does not build standalone with `bun install` outside it.
+### Standalone (Safari / GitHub Pages)
+
+Live at https://nawap125.github.io/preplan/ (deployed from `docs/` by
+`.github/workflows/pages.yml`). Same client and route/weather/stops
+logic as the Muse build, with the runtime pieces replaced in
+`standalone/shims/`: Leaflet map (CARTO/OSM basemap, Esri satellite —
+satellite works in this build), localStorage instead of SQLite, an
+on-device regex parser instead of AI dispatch extraction (paste is
+never sent out; check the decoded places/pay and edit if a messy
+message parses wrong), and road news from official feeds only
+(NWS alerts, state-DOT WZDx, DriveBC — no web-search API). EIA/FRED
+diesel may be blocked by browser CORS; the app then shows no diesel
+price rather than a made-up one. Offline: the app shell and your last
+saved state open with no signal; tiles and new routes/weather need
+signal.
+
+Rebuild the single-file app (`index.html` at repo root and in `docs/`):
+
+```sh
+bun install
+bun run build:pages
+```
+
+### Muse runtime
+
+Preplan is also built as a Muse web artifact (React client + typed
+server actions + SQLite) and depends on the Muse space runtime
+(`@hatch/space-sdk`: map, inference, web search, action hosting), which
+is not published to npm and is therefore not listed in `package.json`.
 
 Inside the Muse runtime:
 
@@ -87,10 +115,6 @@ The database starts empty: apply `drizzle/*.sql` in order (schema only,
 no seed rows), then add your first load from the app. No API keys or
 accounts are needed — every live data source is keyless (see Sources).
 
-Porting it to a standalone host means replacing the SDK pieces: a map
-component, an LLM call for dispatch-message extraction, a web-search API
-for road news, and an actions/database host.
-
 ## Known limits
 
 - Destination time is calculated offline; tz-lookup can be approximate
@@ -98,8 +122,8 @@ for road news, and an actions/database host.
   when available. If no destination coordinates are saved, ETA is labeled
   "your time" rather than guessed.
 - Parking availability is never guaranteed; found places only.
-- No satellite imagery in the Muse map (regular/light/dark/grayscale
-  views toggle in-app), no live station-level fuel prices or commercial
+- No satellite imagery in the Muse map (the standalone build has
+  Esri satellite), no live station-level fuel prices or commercial
   traffic without paid licenses, and reviews link out instead.
 - Offline shows the last saved copy; destination time, sun times, and the
   GPX export work on-phone. Map tiles and new routes/weather/news need

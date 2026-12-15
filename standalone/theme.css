@@ -1,0 +1,69 @@
+@import "../client/src/theme.css";
+@import "leaflet/dist/leaflet.css";
+@source "../client/src";
+@source "./shims";
+
+/* Standalone layout: no Muse header/safe-area chrome. */
+html, body, [data-generated-space-root], .hatch-space-root {
+  height: 100%;
+  margin: 0;
+  overscroll-behavior: none;
+}
+
+/* Leaflet equivalents of the MapLibre control-rail rules in theme.css:
+   locate (44px, top-3 right-3), zoom +/− group under it at the same
+   12px right edge, view button below — one aligned rail. */
+.leaflet-top.leaflet-right .leaflet-control-zoom {
+  margin: 64px 12px 0 0;
+  border: none;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+}
+.leaflet-control-zoom a {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  line-height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 500;
+}
+.leaflet-control-zoom a + a {
+  border-top: 1px solid var(--border);
+}
+.leaflet-control-attribution {
+  background: var(--glass) !important;
+  color: var(--dim) !important;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 8px 0 0 0;
+}
+.leaflet-control-attribution a {
+  color: var(--dim) !important;
+}
+.leaflet-bottom {
+  margin-bottom: calc(var(--sheet-h, 0px) + 2px);
+  transition: margin-bottom 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+}
+@media (min-width: 768px) {
+  .leaflet-bottom {
+    margin-bottom: 0;
+  }
+}
+.leaflet-container {
+  font-family: inherit;
+  background: var(--bg);
+}
+.preplan-marker {
+  background: transparent;
+  border: none;
+}
+.preplan-tiles-gray {
+  filter: grayscale(1);
+}

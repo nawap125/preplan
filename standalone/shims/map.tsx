@@ -1,0 +1,173 @@
+// Standalone replacement for @hatch/space-sdk/map (MapViewer), built on
+// Leaflet + OpenStreetMap/CARTO/Esri tiles. Same props the app already
+// passes: places, GeoJSON line overlays, baseStyle, center/zoom,
+// onSelectPlace(null) for a plain map tap, and a DOM marker factory.
+// Satellite works here (Esri World Imagery) — unlike the Muse map.
+import { useEffect, useRef } from "react";
+import L from "leaflet";
+
+export interface MapViewerPlace {
+  label: string;
+  lat: number;
+  lng: number;
+}
+
+interface Overlay {
+  id: string;
+  data: {
+    type: string;
+    geometry: { type: string; coordinates: Array<[number, number]> };
+  };
+  layers: Array<{
+    paint?: Record<string, unknown>;
+  }>;
+}
+
+const TILES: Record<string, { url: string; attribution: string; maxZoom: number }> = {
+  light: {
+    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    maxZoom: 20,
+  },
+  dark: {
+    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    maxZoom: 20,
+  },
+  grayscale: {
+    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    maxZoom: 20,
+  },
+  satellite: {
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Esri, Maxar, Earthstar Geographics",
+    maxZoom: 19,
+  },
+};
+
+export function MapViewer(props: {
+  places: MapViewerPlace[];
+  overlays?: Overlay[];
+  baseStyle?: string;
+  center?: { lat: number; lng: number };
+  zoom?: number;
+  onSelectPlace?: (index: number | null) => void;
+  onUnavailable?: () => void;
+  className?: string;
+  marker?: (place: MapViewerPlace, index: number) => HTMLElement;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerRef = useRef<L.LayerGroup | null>(null);
+  const tileRef = useRef<L.TileLayer | null>(null);
+  const propsRef = useRef(props);
+  propsRef.current = props;
+
+  // Create once.
+  useEffect(() => {
+    if (!hostRef.current || mapRef.current) return;
+    try {
+      const map = L.map(hostRef.current, {
+        zoomControl: true,
+        attributionControl: true,
+        worldCopyJump: true,
+      });
+      map.zoomControl.setPosition("topright");
+      map.attributionControl.setPrefix(false);
+      map.setView([40, -100], 4);
+      map.on("click", () => propsRef.current.onSelectPlace?.(null));
+      layerRef.current = L.layerGroup().addTo(map);
+      mapRef.current = map;
+      // Leaflet needs a size recalc after the sheet layout settles.
+      const t = setTimeout(() => map.invalidateSize(), 60);
+      return () => {
+        clearTimeout(t);
+        map.remove();
+        mapRef.current = null;
+      };
+    } catch {
+      propsRef.current.onUnavailable?.();
+    }
+  }, []);
+
+  const style = props.baseStyle ?? "light";
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const cfg = TILES[style] ?? TILES.light!;
+    if (tileRef.current) tileRef.current.remove();
+    tileRef.current = L.tileLayer(cfg.url, {
+      attribution: cfg.attribution,
+      maxZoom: cfg.maxZoom,
+      className: style === "grayscale" ? "preplan-tiles-gray" : "",
+    }).addTo(map);
+  }, [style]);
+
+  const placesKey = JSON.stringify(props.places);
+  const overlaysKey = JSON.stringify(props.overlays ?? []);
+  const centerKey = props.center ? `${props.center.lat},${props.center.lng}` : "";
+  useEffect(() => {
+    const map = mapRef.current;
+    const group = layerRef.current;
+    if (!map || !group) return;
+    group.clearLayers();
+    const { places, overlays, marker, center, zoom } = propsRef.current;
+
+    for (const overlay of overlays ?? []) {
+      const coords = overlay.data.geometry.coordinates.map(
+        ([lng, lat]) => [lat, lng] as [number, number],
+      );
+      if (coords.length < 2) continue;
+      for (const layer of overlay.layers) {
+        const paint = layer.paint ?? {};
+        L.polyline(coords, {
+          color: String(paint["line-color"] ?? "#007aff"),
+          weight: Number(paint["line-width"] ?? 5),
+          opacity: Number(paint["line-opacity"] ?? 1),
+          dashArray: Array.isArray(paint["line-dasharray"])
+            ? (paint["line-dasharray"] as number[]).join(" ")
+            : undefined,
+          lineCap: "round",
+          lineJoin: "round",
+          interactive: false,
+        }).addTo(group);
+      }
+    }
+
+    places.forEach((place, index) => {
+      const el = marker
+        ? marker(place, index)
+        : (() => {
+            const d = document.createElement("div");
+            d.textContent = String(index + 1);
+            return d;
+          })();
+      const icon = L.divIcon({
+        html: el,
+        className: "preplan-marker",
+        iconSize: undefined,
+        iconAnchor: [el.offsetWidth / 2 || 19, 13],
+      });
+      L.marker([place.lat, place.lng], { icon, title: place.label })
+        .on("click", () => propsRef.current.onSelectPlace?.(index))
+        .addTo(group);
+    });
+
+    if (center) {
+      map.setView([center.lat, center.lng], zoom ?? map.getZoom());
+    } else if (places.length > 0) {
+      const bounds = L.latLngBounds(places.map((p) => [p.lat, p.lng] as [number, number]));
+      for (const overlay of overlays ?? []) {
+        for (const [lng, lat] of overlay.data.geometry.coordinates) {
+          bounds.extend([lat, lng]);
+        }
+      }
+      map.fitBounds(bounds, { padding: [56, 56], maxZoom: 12 });
+    }
+    // placesKey/overlaysKey/centerKey capture the meaningful changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placesKey, overlaysKey, centerKey, props.zoom]);
+
+  return <div ref={hostRef} className={props.className} style={{ background: "var(--bg)" }} />;
+}
