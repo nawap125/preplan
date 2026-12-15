@@ -120,6 +120,10 @@ The database starts empty: apply `drizzle/*.sql` in order (schema only,
 no seed rows), then add your first load from the app. No API keys or
 accounts are needed — every live data source is keyless (see Sources).
 
+## Redesign
+
+Decision-first: verdict banner, Pay/Hours/Weather/Parking/Roads/Steps jumps, bigger numbers. See [RESEARCH.md](RESEARCH.md) — 64 parameters checked, honestly counted.
+
 ## Known limits
 
 - Destination time is calculated offline; tz-lookup can be approximate

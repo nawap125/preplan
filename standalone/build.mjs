@@ -48,7 +48,7 @@ const REPLACEMENTS = {
     // Sheet fills top to bottom (small map peek under the notch).
     [`const sheetH = panelOpen ? "82dvh" : "0px";`,
      `const sheetH = panelOpen ? "calc(100dvh - env(safe-area-inset-top, 0px) - 8px)" : "0px";`],
-    [`h-[82dvh]`, `h-[calc(100dvh-env(safe-area-inset-top,0px)-8px)] md:h-auto`],
+    [`h-[88dvh]`, `h-[calc(100dvh-env(safe-area-inset-top,0px)-8px)] md:h-auto`],
     [`<span className="block text-[13px] text-[var(--dim)]">{opt.note}</span>`, ``],
     // Plain labels, only needed words.
     [`{ value: "auto", label: "Regular", note: "Follows phone" },`,

@@ -710,7 +710,7 @@ function Section({
   sectionRef?: React.RefObject<HTMLElement | null>;
 }) {
   return (
-    <section ref={sectionRef} className="mt-7 scroll-mt-4">
+    <section ref={sectionRef} id={`sec-${title.toLowerCase().replace(/[^a-z0-9]+/g,"-")}`} className="mt-7 scroll-mt-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="flex min-w-0 items-center gap-2 text-[20px] font-bold tracking-tight">
           {icon && <span className="shrink-0 text-[var(--accent)]">{icon}</span>}
@@ -1380,7 +1380,7 @@ export function App() {
         data-panel
         inert={!panelOpen}
         aria-hidden={!panelOpen}
-        className={`glass absolute inset-x-0 bottom-0 z-10 flex h-[82dvh] flex-col rounded-t-[28px] shadow-[0_-8px_40px_rgba(0,0,0,0.18)] transition-transform duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)] md:inset-x-auto md:top-4 md:bottom-4 md:left-4 md:h-auto md:w-[400px] md:rounded-[28px] md:shadow-[0_12px_48px_rgba(0,0,0,0.22)] xl:w-[440px] ${
+        className={`glass absolute inset-x-0 bottom-0 z-10 flex h-[88dvh] flex-col rounded-t-[28px] shadow-[0_-8px_40px_rgba(0,0,0,0.18)] transition-transform duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)] md:inset-x-auto md:top-4 md:bottom-4 md:left-4 md:h-auto md:w-[400px] md:rounded-[28px] md:shadow-[0_12px_48px_rgba(0,0,0,0.22)] xl:w-[440px] ${
           panelOpen ? "translate-y-0 md:translate-x-0" : "pointer-events-none translate-y-full md:translate-y-0 md:-translate-x-[calc(100%+2rem)]"
         }`}
       >
@@ -2120,8 +2120,20 @@ function LoadDetail({
   if (d.loadedMiles != null) facts.push(["Loaded mi", String(d.loadedMiles)]);
   if (d.deadheadMiles != null) facts.push(["Deadhead mi", String(d.deadheadMiles)]);
 
+  const jump=(id:string)=>document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});
   return (
     <>
+      <div className="sticky top-0 z-10 -mx-1 mt-4 flex gap-2 overflow-x-auto bg-[var(--glass)] px-1 py-2" aria-label="Jump to">
+        {[["Pay","sec-pay"],["Hours","sec-hours"],["Weather","sec-weather"],["Parking","sec-stops"],["Roads","sec-road-news"],["Steps","sec-directions"]].map(([label,id])=>(
+          <button key={id} type="button" onClick={()=>jump(id)} className="min-h-11 shrink-0 rounded-full bg-[var(--fill)] px-4 text-[15px] font-semibold">{label}</button>
+        ))}
+      </div>
+      {verdict && (
+        <p className="mt-3 rounded-[20px] bg-[var(--surface2)] px-4 py-3 text-[17px] font-semibold">
+          {verdict==="Worth it"?"Take it — pay clears your minimum.":verdict==="Marginal"?"Think — pay is close to your minimum.":"Pass — pay is under your minimum."}
+          {netAfterFuel!=null?` Net after fuel ${money(netAfterFuel)}.`:""}
+        </p>
+      )}
       <Section
         title="Pay"
         icon={<Icon d={I.dollar} />}
@@ -2307,7 +2319,7 @@ function Stat({ label, value, accent }: { label: string; value: string; accent?:
     <div className="rounded-[20px] bg-[var(--surface2)] p-4">
       <p className="text-[13px] font-medium text-[var(--dim)]">{label}</p>
       <p
-        className={`tnum mt-0.5 truncate text-[28px] leading-tight font-bold tracking-tight ${
+        className={`tnum mt-0.5 truncate text-[32px] leading-tight font-bold tracking-tight ${
           accent ? "text-[var(--accent)]" : ""
         }`}
       >
@@ -2452,7 +2464,7 @@ function EldPlanner({ load, settings }: { load: Load; settings: Settings }) {
         <p className="text-[13px] font-medium text-[var(--dim)]">
           Arrive · {destTz ? "destination time" : "your time"}
         </p>
-        <p className="tnum text-[28px] leading-tight font-bold tracking-tight">
+        <p className="tnum text-[32px] leading-tight font-bold tracking-tight">
           {destTz ? fmtZonedDateTime(arriveAt, destTz) : fmtClock(arriveAt)}
         </p>
         <p className="tnum mt-1 text-[15px] text-[var(--dim)]">
