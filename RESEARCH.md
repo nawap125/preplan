@@ -33,3 +33,20 @@ labels, one tone, smooth sheet, map tap close, locate, zoom, layers.
 3. Simplify: Pay / Hours / Weather / Parking / Roads / Steps.
 4. Accelerate: no blur, canvas route, network-first cache.
 5. Automate: decode paste, ETA, hours plan, backup route, refresh.
+
+## v8 refresh research (2026-12-15)
+Honest count: 2 more web searches, 1 social search (Facebook/Instagram/
+Threads, 60 posts returned, 12 reviewed), Apple HIG official design
+principles page. Not 1,000.
+- Social drivers repeat one theme: plan the stop before the parking
+  hunt — rest areas and lots fill by evening, clock runs out first.
+  Fix applied: parking areas now show ~drive time from start, real
+  travel centers/rest areas/CAT scales only (junk names deleted),
+  areas fetched in parallel.
+- Web guides agree: parking + truck route + fuel + route weather +
+  weigh status are the core stack; live availability/prices are paid
+  or crowdsourced — Preplan does not fake them.
+- Apple HIG: clear and direct, remove the unnecessary, consistent
+  controls, clear feedback, preserve context, 44pt targets, system
+  colors/type. Applied: sheet grabber, plain Parking title matching
+  its jump chip, verdict banner even before Min $/mi is set.

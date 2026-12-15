@@ -204,16 +204,28 @@ function parseDispatch(message: string) {
   };
   const seg = (labels: string[]): string | null =>
     grab(new RegExp(`(?:^|[\\n;|])\\s*(?:${labels})\\b[^:\\n]{0,24}[:\\-]?\\s*([^\\n;|]{2,180})`, "i"));
-  const cityState = (s: string | null): string | null => {
+  const REGION = new Set("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY AB BC MB NB NL NS NT NU ON PE QC SK YT".split(" "));
+  // First "City, ST" with a real state/province code, plus where it starts
+  // in the segment — so "Kansas City, MO" has no facility name before it
+  // and "Food Lion DC4, Dunn, NC" keeps the facility, comma stripped.
+  const cityMatch = (s: string | null) => {
     if (!s) return null;
-    const m = s.match(/([A-Za-z][A-Za-z.'-]*(?: [A-Za-z][A-Za-z.'-]*){0,3}),\s*([A-Za-z]{2})\b/);
+    const re = /([A-Za-z][A-Za-z.'-]*(?: [A-Za-z][A-Za-z.'-]*){0,3}),\s*([A-Za-z]{2})\b/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(s)) !== null) {
+      if (REGION.has(m[2]!.toUpperCase())) return m;
+    }
+    return null;
+  };
+  const cityState = (s: string | null): string | null => {
+    const m = cityMatch(s);
     return m ? `${m[1]!.trim()}, ${m[2]!.toUpperCase()}` : null;
   };
   const nameBeforeCity = (s: string | null): string | null => {
-    if (!s) return null;
-    const m = s.match(/^(.{2,60}?)\s+(?:in\s+)?[A-Za-z][A-Za-z.'-]*(?: [A-Za-z][A-Za-z.'-]*){0,3},\s*[A-Za-z]{2}\b/);
-    const v = m?.[1]?.trim().replace(/^(?:at|to|from)\s+/i, "");
-    return v && !/^(pu|pickup|del|delivery)$/i.test(v) ? v : null;
+    const m = cityMatch(s);
+    if (!s || !m || m.index === 0) return null;
+    const v = s.slice(0, m.index).trim().replace(/[\s,;|]+$/, "").replace(/^(?:at|to|from|in)\s+/i, "");
+    return v.length >= 2 && !/^(pu|pickup|del|delivery)$/i.test(v) ? v.slice(0, 60) : null;
   };
   const puSeg = seg("PU|PICKUP|PICK UP|ORIGIN|SHIPPER|SHIP FROM|LOAD AT");
   const delSeg = seg("DEL|DELIVERY|DEST|DESTINATION|CONSIGNEE|RECEIVER|DELIVER TO|DROP");
@@ -234,7 +246,8 @@ function parseDispatch(message: string) {
     weightLbs: num(/(?:weight|wt|total weight)\D{0,16}([0-9][0-9,]{2,6})\s*(?:lbs?|pounds)?/i)
       ?? num(/\b([0-9][0-9,]{3,6})\s*lbs?\b/i),
     trailer: grab(/(?:trailer|trlr)\s*(?:#|no\.?)?\s*[:#]?\s*([A-Za-z0-9-]{2,30})/i),
-    temperature: grab(/(?:temp(?:erature)?|set ?point|reefer)\D{0,16}(-?\d{1,3}\s*(?:°\s*)?[fc]?)/i),
+    // [^0-9-] not \D: \D eats the minus in "reefer -10".
+    temperature: grab(/(?:temp(?:erature)?|set ?point|reefer)[^0-9-]{0,16}(-?\d{1,3}\s*(?:°\s*)?[fc]?)/i),
     notes: null,
     accepted: false,
   };

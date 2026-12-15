@@ -1384,7 +1384,8 @@ export function App() {
           panelOpen ? "translate-y-0 md:translate-x-0" : "pointer-events-none translate-y-full md:translate-y-0 md:-translate-x-[calc(100%+2rem)]"
         }`}
       >
-        <div className="shrink-0 px-5 pt-5">
+        <div aria-hidden="true" className="mx-auto mt-2 h-[5px] w-9 shrink-0 rounded-full bg-[var(--fill-strong)]" />
+        <div className="shrink-0 px-5 pt-3">
           <div className="flex items-start justify-between gap-3">
             <TruckHeadLogo className="mt-0.5 h-10 w-10 shrink-0" />
             <div className="min-w-0 flex-1">
@@ -2124,13 +2125,15 @@ function LoadDetail({
   return (
     <>
       <div className="sticky top-0 z-10 -mx-1 mt-4 flex gap-2 overflow-x-auto bg-[var(--glass)] px-1 py-2" aria-label="Jump to">
-        {[["Pay","sec-pay"],["Hours","sec-hours"],["Weather","sec-weather"],["Parking","sec-stops"],["Roads","sec-road-news"],["Steps","sec-directions"]].map(([label,id])=>(
+        {[["Pay","sec-pay"],["Hours","sec-hours"],["Weather","sec-weather"],["Parking","sec-parking"],["Roads","sec-road-news"],["Steps","sec-directions"]].map(([label,id])=>(
           <button key={id} type="button" onClick={()=>jump(id)} className="min-h-11 shrink-0 rounded-full bg-[var(--fill)] px-4 text-[15px] font-semibold">{label}</button>
         ))}
       </div>
-      {verdict && (
+      {(verdict || perMile != null) && (
         <p className="mt-3 rounded-[20px] bg-[var(--surface2)] px-4 py-3 text-[17px] font-semibold">
-          {verdict==="Worth it"?"Take it — pay clears your minimum.":verdict==="Marginal"?"Think — pay is close to your minimum.":"Pass — pay is under your minimum."}
+          {verdict
+            ? verdict==="Worth it"?"Take it — pay clears your minimum.":verdict==="Marginal"?"Think — pay is close to your minimum.":"Pass — pay is under your minimum."
+            : `$${perMile!.toFixed(2)}/mi — set Min $/mi in Settings for Take / Pass.`}
           {netAfterFuel!=null?` Net after fuel ${money(netAfterFuel)}.`:""}
         </p>
       )}
@@ -2905,7 +2908,7 @@ function StopsSection({
 }) {
   return (
     <Section
-      title="Stops"
+      title="Parking"
       icon={<Icon d={I.pin} />}
       action={
         <button type="button" disabled={refreshing} className={btnPlain} onClick={onRefresh}>
@@ -3016,6 +3019,9 @@ function StopsSection({
                 {area.label}{" "}
                 <span className="tnum font-medium text-[var(--dim)]">
                   · {fmtDist(area.milesFromStart, settings.units)}
+                  {load.route && !load.route.error && load.route.miles > 0
+                    ? ` · ~${fmtDur((area.milesFromStart / load.route.miles) * load.route.driveMinutes)} drive`
+                    : ""}
                 </span>
               </p>
               <div className="mt-1 divide-y divide-[var(--border)]">

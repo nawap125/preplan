@@ -428,7 +428,7 @@ async function geocode(query: string): Promise<Place> {
     });
     const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
       headers: UA,
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return photonGeocode(base, query);
     const data = ((await res.json()) as NominatimHit[]).filter((d) =>
@@ -474,7 +474,7 @@ async function photonGeocode(base: Place, query: string): Promise<Place> {
       bbox: `${NA_BOUNDS.minLng},${NA_BOUNDS.minLat},${NA_BOUNDS.maxLng},${NA_BOUNDS.maxLat}`,
     });
     const res = await fetch(`https://photon.komoot.io/api/?${params}`, {
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return base;
     const data = (await res.json()) as {
@@ -521,10 +521,12 @@ async function reversePlace(
   lng: number,
 ): Promise<{ label: string | null; country: string | null }> {
   if (!inNorthAmerica(lat, lng)) return { label: null, country: null };
+  const photon = await photonReverse(lat, lng);
+  if (photon.label && photon.country) return photon;
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&addressdetails=1&lat=${lat}&lon=${lng}`;
-    const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(15000) });
-    if (!res.ok) return photonReverse(lat, lng);
+    const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return photon;
     const data = (await res.json()) as {
       address?: Record<string, string>;
       display_name?: string;
@@ -666,7 +668,7 @@ async function computeRoute(
     try {
       const res = await fetch(
         `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=false`,
-        { headers: UA, signal: AbortSignal.timeout(20000) },
+        { headers: UA, signal: AbortSignal.timeout(8000) },
       );
       if (!res.ok) return null;
       const data = (await res.json()) as {
@@ -682,16 +684,45 @@ async function computeRoute(
       return null;
     }
   })();
-  try {
+  // Public Valhalla caps path distance at 1,500 km — a long haul
+  // (Turkey, TX -> Dunn, NC) fails whole. Split long routes at points
+  // on the OSRM road geometry (straight-line midpoints as fallback),
+  // route each segment truck-legal, merge. Backup alternate only on
+  // single-segment routes; long routes honestly have none.
+  const straightMi = haversineMiles([from.lng, from.lat], [to.lng, to.lat]);
+  // 920 mi = 1,480 km, under the 1,500 km cap.
+  const segCount = Math.max(1, Math.ceil(straightMi / 920));
+  let waypoints: Array<{ lat: number; lon: number }> = [];
+  if (segCount > 1) {
+    try {
+      const res = await fetch(
+        `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`,
+        { headers: UA, signal: AbortSignal.timeout(10000) },
+      );
+      const data = (await res.json()) as {
+        routes?: Array<{ geometry?: { coordinates?: Array<[number, number]> } }>;
+      };
+      const coords = data.routes?.[0]?.geometry?.coordinates ?? [];
+      for (let i = 1; i < segCount; i++) {
+        const c = coords[Math.floor((coords.length * i) / segCount)];
+        if (c) waypoints.push({ lat: c[1], lon: c[0] });
+      }
+    } catch { /* straight-line fallback below */ }
+    if (waypoints.length !== segCount - 1) {
+      waypoints = Array.from({ length: segCount - 1 }, (_, i) => ({
+        lat: from.lat! + ((to.lat! - from.lat!) * (i + 1)) / segCount,
+        lon: from.lng! + ((to.lng! - from.lng!) * (i + 1)) / segCount,
+      }));
+    }
+  }
+  const points = [{ lat: from.lat, lon: from.lng }, ...waypoints, { lat: to.lat, lon: to.lng }];
+  const segment = async (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => {
     const res = await fetch("https://valhalla1.openstreetmap.de/route", {
       method: "POST",
       signal: AbortSignal.timeout(30000),
       headers: { "Content-Type": "application/json", ...UA },
       body: JSON.stringify({
-        locations: [
-          { lat: from.lat, lon: from.lng },
-          { lat: to.lat, lon: to.lng },
-        ],
+        locations: [a, b],
         costing: "truck",
         costing_options: {
           truck: {
@@ -703,45 +734,56 @@ async function computeRoute(
           },
         },
         directions_options: { units: "miles" },
-        alternates: 1,
+        alternates: segCount === 1 ? 1 : 0,
       }),
     });
-    const data = (await res.json()) as ValhallaResponse;
-    const trip = data.trip;
-    const leg = trip?.legs?.[0];
-    if (!res.ok || !trip?.summary || !leg?.shape) {
+    return { ok: res.ok, data: (await res.json()) as ValhallaResponse };
+  };
+  try {
+    const parts = await Promise.all(
+      points.slice(0, -1).map((a, i) => segment(a, points[i + 1]!)),
+    );
+    const bad = parts.find((x) => !x.ok || !x.data.trip?.summary || !x.data.trip.legs?.[0]?.shape);
+    if (bad) {
       return {
         ...empty,
-        error: data.error ? `Routing failed: ${data.error}` : "No route. Retry.",
+        error: bad.data.error ? `Routing failed: ${bad.data.error}` : "No route. Retry.",
       };
     }
-    const shape = downsample(decodePolyline6(leg.shape), 700);
-    const maneuvers = (leg.maneuvers ?? [])
+    const trips = parts.map((x) => x.data.trip!);
+    const shape = downsample(
+      trips.flatMap((t) => decodePolyline6(t.legs![0]!.shape!)),
+      700,
+    );
+    const maneuvers = trips
+      .flatMap((t) => t.legs![0]!.maneuvers ?? [])
       .filter((m) => m.instruction)
-      .slice(0, 120)
+      .slice(0, 160)
       .map((m) => ({
         instruction: m.instruction ?? "",
         miles: Number((m.length ?? 0).toFixed(2)),
         minutes: Math.round((m.time ?? 0) / 60),
       }));
-    const mainMiles = Number((trip.summary.length ?? 0).toFixed(1));
+    const mainMiles = Number(trips.reduce((n, t) => n + (t.summary!.length ?? 0), 0).toFixed(1));
+    const hasToll = trips.some((t) => t.summary!.has_toll === true);
     // Backup: first alternate that is actually different (miles or tolls).
     const backup =
-      (data.alternates ?? [])
-        .map((a) => tripToBackup(a.trip))
-        .find(
-          (b) =>
-            b != null &&
-            (Math.abs(b.miles - mainMiles) >= 5 ||
-              b.hasToll !== (trip.summary?.has_toll === true)),
-        ) ?? null;
+      segCount === 1
+        ? ((parts[0]!.data.alternates ?? [])
+            .map((a) => tripToBackup(a.trip))
+            .find(
+              (b) =>
+                b != null &&
+                (Math.abs(b.miles - mainMiles) >= 5 || b.hasToll !== hasToll),
+            ) ?? null)
+        : null;
     return {
       from,
       to,
       miles: mainMiles,
-      driveMinutes: Math.round((trip.summary.time ?? 0) / 60),
-      hasToll: trip.summary.has_toll === true,
-      hasHighway: trip.summary.has_highway === true,
+      driveMinutes: Math.round(trips.reduce((n, t) => n + (t.summary!.time ?? 0), 0) / 60),
+      hasToll,
+      hasHighway: trips.some((t) => t.summary!.has_highway === true),
       shape,
       maneuvers,
       backup,
@@ -1269,47 +1311,90 @@ async function weatherAlongRoute(route: Route, settings: Settings): Promise<Weat
 // Found places only — availability is never claimed. Search links in the
 // UI cover areas where OSM has nothing mapped.
 
+type PoiKind = "truck" | "rest" | "weigh";
+
+// Only real places, never road names. Live test 2026-12-15: unfiltered
+// search returned parking named "I 77", "1", "Truck Stop Lane"; Photon
+// "truck stop" returns nothing, while "travel center" / "Love's" /
+// "CAT scale" return the real stops (highway=services/rest_area,
+// amenity=fuel/weighbridge). Filter on OSM class/type + name shape.
+function goodPoi(kind: PoiKind, key: string, value: string, name: string): boolean {
+  const n = name.trim();
+  if (n.length < 3) return false;
+  if (/^(i|us|sr|cr|route|highway|exit)?[\s-]*\d+$/i.test(n)) return false;
+  const truckName = /love'?s|pilot|flying j|\bta\b|petro|travel (center|centre|plaza|stop)|truck stop/i.test(n);
+  if (/\b(lane|road|street|avenue|boulevard|drive|parkway|trail|levee)$/i.test(n) && !truckName && !/rest area/i.test(n)) return false;
+  if (kind === "weigh") return value === "weighbridge" || /weigh|cat scale/i.test(n);
+  if (key === "highway" && (value === "services" || value === "rest_area")) return true;
+  if (key === "amenity" && (value === "fuel" || value === "parking")) return kind === "truck" || /rest|travel|truck/i.test(n);
+  if ((key === "shop" || key === "building") && truckName) return true;
+  if (kind === "rest" && /rest area|service cent/i.test(n)) return true;
+  return truckName && kind === "truck";
+}
+
+function mergePois(lists: Poi[][], limit = 3): Poi[] {
+  const out: Poi[] = [];
+  for (const poi of lists.flat().sort((a, b) => a.milesAway - b.milesAway)) {
+    const dup = out.some(
+      (x) =>
+        haversineMiles([x.lng, x.lat], [poi.lng, poi.lat]) < 0.6 &&
+        (x.name.toLowerCase() === poi.name.toLowerCase() ||
+          x.name.toLowerCase().includes(poi.name.toLowerCase()) ||
+          poi.name.toLowerCase().includes(x.name.toLowerCase())),
+    );
+    if (!dup) out.push(poi);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
 async function poiSearch(
   query: string,
+  kind: PoiKind,
   lat: number,
   lng: number,
 ): Promise<Poi[]> {
   const params = new URLSearchParams({
     format: "json",
-    limit: "4",
+    limit: "10",
     countrycodes: "us,ca,mx",
     addressdetails: "1",
     viewbox: `${lng - 0.55},${lat + 0.42},${lng + 0.55},${lat - 0.42}`,
     bounded: "1",
     q: query,
   });
+  const photon = await photonPoi(query, kind, lat, lng);
+  if (photon.length) return photon;
   try {
     const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
       headers: UA,
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(8000),
     });
-    if (!res.ok) return photonPoi(query, lat, lng);
+    if (!res.ok) return [];
     const data = (await res.json()) as Array<{
       lat: string; lon: string; name?: string; display_name: string;
+      class?: string; type?: string;
       address?: { country_code?: string };
     }>;
-    return data
+    const pois = data
       .filter((d) => ALLOWED_COUNTRIES.has(d.address?.country_code ?? ""))
       .map((d) => ({
         name: d.name || d.display_name.split(",")[0] || query,
         lat: Number(d.lat),
         lng: Number(d.lon),
         milesAway: Number(haversineMiles([lng, lat], [Number(d.lon), Number(d.lat)]).toFixed(1)),
+        key: d.class ?? "",
+        value: d.type ?? "",
       }))
-      .filter((poi) => inNorthAmerica(poi.lat, poi.lng))
-      .sort((a, b) => a.milesAway - b.milesAway)
-      .slice(0, 3);
+      .filter((poi) => inNorthAmerica(poi.lat, poi.lng) && goodPoi(kind, poi.key, poi.value, poi.name))
+      .map(({ key: _k, value: _v, ...poi }) => poi);
+    return mergePois([pois]);
   } catch {
-    return photonPoi(query, lat, lng);
+    return [];
   }
 }
 
-async function photonPoi(query: string, lat: number, lng: number): Promise<Poi[]> {
+async function photonPoi(query: string, kind: PoiKind, lat: number, lng: number): Promise<Poi[]> {
   try {
     const params = new URLSearchParams({
       q: query,
@@ -1319,16 +1404,16 @@ async function photonPoi(query: string, lat: number, lng: number): Promise<Poi[]
       bbox: `${lng - 0.55},${lat - 0.42},${lng + 0.55},${lat + 0.42}`,
     });
     const res = await fetch(`https://photon.komoot.io/api/?${params}`, {
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return [];
     const data = (await res.json()) as {
       features?: Array<{
         geometry?: { coordinates?: [number, number] };
-        properties?: { name?: string; countrycode?: string };
+        properties?: { name?: string; countrycode?: string; osm_key?: string; osm_value?: string };
       }>;
     };
-    return (data.features ?? [])
+    const pois = (data.features ?? [])
       .filter((f) => ALLOWED_COUNTRIES.has((f.properties?.countrycode ?? "").toLowerCase()))
       .map((f) => {
         const [plng, plat] = f.geometry?.coordinates ?? [0, 0];
@@ -1337,11 +1422,13 @@ async function photonPoi(query: string, lat: number, lng: number): Promise<Poi[]
           lat: plat,
           lng: plng,
           milesAway: Number(haversineMiles([lng, lat], [plng, plat]).toFixed(1)),
+          key: f.properties?.osm_key ?? "",
+          value: f.properties?.osm_value ?? "",
         };
       })
-      .filter((poi) => poi.lat !== 0 && inNorthAmerica(poi.lat, poi.lng))
-      .sort((a, b) => a.milesAway - b.milesAway)
-      .slice(0, 3);
+      .filter((poi) => poi.lat !== 0 && inNorthAmerica(poi.lat, poi.lng) && goodPoi(kind, poi.key, poi.value, poi.name))
+      .map(({ key: _k, value: _v, ...poi }) => poi);
+    return mergePois([pois]);
   } catch {
     return [];
   }
@@ -1364,42 +1451,42 @@ function pointAtRouteMile(route: Route, mile: number): [number, number] | null {
 
 async function routeStops(route: Route): Promise<StopArea[]> {
   if (route.error || route.shape.length < 2) return [];
-  // Sample up to 4 areas along the route (roughly every 300 mi).
+  // Sample up to 4 areas along the route (roughly every 300 mi), all in
+  // parallel: sequential areas took ~20s live, parallel is one round trip.
   const count = Math.max(1, Math.min(4, Math.round(route.miles / 300)));
-  const areas: StopArea[] = [];
-  for (let i = 0; i < count; i++) {
-    const mile = Math.round((route.miles * (i + 1)) / (count + 1));
-    const pt = pointAtRouteMile(route, mile);
-    if (!pt) continue;
-    const [lng, lat] = pt;
-    const rev = await reversePlace(lat, lng);
-    const country = rev.country ?? route.from.country ?? "us";
-    const queries =
-      country === "mx"
-        ? { truck: "gasolinera", rest: "área de descanso", weigh: "báscula pública" }
-        : country === "ca"
-          ? { truck: "truck stop", rest: "service centre", weigh: "weigh station" }
-          : { truck: "truck stop", rest: "rest area", weigh: "weigh station" };
-    const [truckStops, restAreas, weigh] = await Promise.all([
-      poiSearch(queries.truck, lat, lng),
-      poiSearch(queries.rest, lat, lng),
-      poiSearch(queries.weigh, lat, lng),
-    ]);
-    const parking = [...truckStops, ...restAreas]
-      .filter((poi, idx, arr) => arr.findIndex((x) => x.name === poi.name) === idx)
-      .sort((a, b) => a.milesAway - b.milesAway)
-      .slice(0, 3);
-    areas.push({
-      label: rev.label ?? `Mile ${mile}`,
-      milesFromStart: mile,
-      lat,
-      lng,
-      parking,
-      fuel: truckStops,
-      weigh,
-    });
-  }
-  return areas;
+  const jobs = Array.from({ length: count }, (_, i) => Math.round((route.miles * (i + 1)) / (count + 1)));
+  const areas = await Promise.all(
+    jobs.map(async (mile): Promise<StopArea | null> => {
+      const pt = pointAtRouteMile(route, mile);
+      if (!pt) return null;
+      const [lng, lat] = pt;
+      const rev = await reversePlace(lat, lng);
+      const country = rev.country ?? route.from.country ?? "us";
+      const queries: Record<PoiKind, string[]> =
+        country === "mx"
+          ? { truck: ["gasolinera"], rest: ["área de descanso"], weigh: ["báscula pública"] }
+          : country === "ca"
+            ? { truck: ["travel centre", "truck stop"], rest: ["service centre", "rest area"], weigh: ["weigh station", "CAT scale"] }
+            : { truck: ["travel center", "Love's"], rest: ["rest area"], weigh: ["CAT scale", "weigh station"] };
+      const [truckLists, restLists, weighLists] = await Promise.all([
+        Promise.all(queries.truck.map((q) => poiSearch(q, "truck", lat, lng))),
+        Promise.all(queries.rest.map((q) => poiSearch(q, "rest", lat, lng))),
+        Promise.all(queries.weigh.map((q) => poiSearch(q, "weigh", lat, lng))),
+      ]);
+      const truckStops = mergePois(truckLists);
+      const parking = mergePois([truckStops, mergePois(restLists)]);
+      return {
+        label: rev.label ?? `Mile ${mile}`,
+        milesFromStart: mile,
+        lat,
+        lng,
+        parking,
+        fuel: truckStops,
+        weigh: mergePois(weighLists),
+      };
+    }),
+  );
+  return areas.filter((a): a is StopArea => a != null);
 }
 
 // --- Diesel: official cross-checked averages ---
@@ -1428,7 +1515,7 @@ async function eiaSeries(
 ): Promise<{ label: string; price: number; asOf: string; sourceUrl: string } | null> {
   const url = `https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=${series}&f=W`;
   try {
-    const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(20000) });
+    const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(8000) });
     if (!res.ok) return null;
     const html = await res.text();
     const text = html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
@@ -1448,7 +1535,7 @@ async function eiaSeries(
 async function fredDiesel(): Promise<{ label: string; price: number; asOf: string; sourceUrl: string } | null> {
   const url = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=GASDESW";
   try {
-    const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(20000) });
+    const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(8000) });
     if (!res.ok) return null;
     const lines = (await res.text()).trim().split("\n");
     for (let i = lines.length - 1; i > 0; i--) {
@@ -1715,7 +1802,7 @@ async function wzdxItems(
       try {
         const res = await fetch(feed.url, {
           headers: UA,
-          signal: AbortSignal.timeout(20000),
+          signal: AbortSignal.timeout(8000),
         });
         if (!res.ok) return;
         const text = await res.text();
@@ -2352,7 +2439,14 @@ export const Actions = {
       if (!row) throw new Error("Load gone.");
       const route = parseJson<Route | null>(row.route, null);
       if (!route || route.error) throw new Error("No route yet.");
-      const [areas, diesel] = await Promise.all([routeStops(route), eiaDiesel()]);
+      // Parking must not wait on a slow diesel page: 5s race, cache fills later.
+      const [areas, diesel] = await Promise.all([
+        routeStops(route),
+        Promise.race([
+          eiaDiesel(),
+          new Promise<null>((r) => setTimeout(() => r(null), 5000)),
+        ]),
+      ]);
       await db
         .update(schema.loads)
         .set({
