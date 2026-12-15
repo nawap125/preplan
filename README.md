@@ -75,8 +75,9 @@ Nominatim services are community infrastructure, not production hosting.
 
 ### Standalone (Safari / GitHub Pages)
 
-Live at https://nawap125.github.io/preplan/ (deployed from `docs/` by
-`.github/workflows/pages.yml`). Same client and route/weather/stops
+Live at https://nawap125.github.io/preplan/ (GitHub Pages: deploy
+from branch `main`, folder `/docs`; `standalone/pages-workflow.yml`
+is an equivalent Actions deploy if you prefer). Same client and route/weather/stops
 logic as the Muse build, with the runtime pieces replaced in
 `standalone/shims/`: Leaflet map (CARTO/OSM basemap, Esri satellite —
 satellite works in this build), localStorage instead of SQLite, an
