@@ -47,7 +47,7 @@ Live, keyless, nothing scraped. Counts are the honest limit without paid
 keys/licenses; the app shows them per layer under Settings → Sources.
 
 - Routing (open-source engines): Valhalla truck profile (OpenStreetMap)
-  + OSRM car cross-check; Nominatim for place lookup and stops.
+  + OSRM car cross-check; Nominatim for place lookup and stops, Photon (OSM) fallback when Nominatim blocks the browser.
 - Destination local time and sun times (bundled, offline):
   `@photostructure/tz-lookup` 9.0.0 for the coordinate-to-zone lookup and
   SunCalc 1.9.0 for sunrise/sunset and civil dawn/dusk. An official zone

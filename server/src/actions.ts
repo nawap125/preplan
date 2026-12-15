@@ -430,7 +430,7 @@ async function geocode(query: string): Promise<Place> {
       headers: UA,
       signal: AbortSignal.timeout(15000),
     });
-    if (!res.ok) return base;
+    if (!res.ok) return photonGeocode(base, query);
     const data = ((await res.json()) as NominatimHit[]).filter((d) =>
       ALLOWED_COUNTRIES.has(d.address?.country_code ?? ""),
     );
@@ -447,7 +447,7 @@ async function geocode(query: string): Promise<Place> {
         ? data.find((d) => regionNames.some((n) => d.display_name.includes(n)))
         : undefined) ??
       data[0];
-    if (!hit) return base;
+    if (!hit) return photonGeocode(base, query);
     const lat = Number(hit.lat);
     const lng = Number(hit.lon);
     if (!inNorthAmerica(lat, lng)) return base;
@@ -457,6 +457,58 @@ async function geocode(query: string): Promise<Place> {
       lng,
       resolvedName: hit.display_name,
       country: hit.address?.country_code ?? null,
+    };
+  } catch {
+    return photonGeocode(base, query);
+  }
+}
+
+// Keyless fallback geocoder (Photon, OpenStreetMap data). Nominatim
+// blocks some browser requests (403 without an identifying UA, which
+// browsers forbid setting); Photon allows CORS and needs no key.
+async function photonGeocode(base: Place, query: string): Promise<Place> {
+  try {
+    const params = new URLSearchParams({
+      q: query,
+      limit: "10",
+      bbox: `${NA_BOUNDS.minLng},${NA_BOUNDS.minLat},${NA_BOUNDS.maxLng},${NA_BOUNDS.maxLat}`,
+    });
+    const res = await fetch(`https://photon.komoot.io/api/?${params}`, {
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) return base;
+    const data = (await res.json()) as {
+      features?: Array<{
+        geometry?: { coordinates?: [number, number] };
+        properties?: {
+          name?: string; city?: string; county?: string; state?: string;
+          country?: string; countrycode?: string;
+        };
+      }>;
+    };
+    const hits = (data.features ?? []).filter((f) =>
+      ALLOWED_COUNTRIES.has((f.properties?.countrycode ?? "").toLowerCase()),
+    );
+    const code = query.match(/,\s*([A-Za-z]{2})\b/)?.[1]?.toUpperCase();
+    const regionNames = code ? REGION_NAMES[code] : undefined;
+    const hit =
+      (regionNames
+        ? hits.find((f) => regionNames.some((n) => f.properties?.state === n))
+        : undefined) ?? hits[0];
+    const coords = hit?.geometry?.coordinates;
+    if (!hit || !coords) return base;
+    const [lng, lat] = coords;
+    if (!inNorthAmerica(lat, lng)) return base;
+    const pr = hit.properties ?? {};
+    const resolvedName = [pr.name ?? pr.city, pr.county, pr.state, pr.country]
+      .filter(Boolean)
+      .join(", ");
+    return {
+      ...base,
+      lat,
+      lng,
+      resolvedName: resolvedName || null,
+      country: (pr.countrycode ?? "").toLowerCase() || null,
     };
   } catch {
     return base;
@@ -472,7 +524,7 @@ async function reversePlace(
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&addressdetails=1&lat=${lat}&lon=${lng}`;
     const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(15000) });
-    if (!res.ok) return { label: null, country: null };
+    if (!res.ok) return photonReverse(lat, lng);
     const data = (await res.json()) as {
       address?: Record<string, string>;
       display_name?: string;
@@ -484,6 +536,32 @@ async function reversePlace(
     const state = a.state;
     const label = town && state ? `${town}, ${state}` : (town ?? data.display_name ?? null);
     return { label, country };
+  } catch {
+    return photonReverse(lat, lng);
+  }
+}
+
+async function photonReverse(
+  lat: number,
+  lng: number,
+): Promise<{ label: string | null; country: string | null }> {
+  try {
+    const res = await fetch(
+      `https://photon.komoot.io/reverse?lon=${lng}&lat=${lat}`,
+      { signal: AbortSignal.timeout(10000) },
+    );
+    if (!res.ok) return { label: null, country: null };
+    const data = (await res.json()) as {
+      features?: Array<{ properties?: { city?: string; county?: string; state?: string; countrycode?: string } }>;
+    };
+    const pr = data.features?.[0]?.properties;
+    const country = (pr?.countrycode ?? "").toLowerCase();
+    if (!pr || !ALLOWED_COUNTRIES.has(country)) return { label: null, country: null };
+    const town = pr.city ?? pr.county;
+    return {
+      label: town && pr.state ? `${town}, ${pr.state}` : (town ?? null),
+      country,
+    };
   } catch {
     return { label: null, country: null };
   }
@@ -575,10 +653,10 @@ async function computeRoute(
     return { ...empty, error: "From and To are the same." };
   }
   if (from.lat == null || from.lng == null) {
-    return { ...empty, error: `Not in US/CA/MX: ${fromQuery}` };
+    return { ...empty, error: `Could not find "${fromQuery}" in US/CA/MX. Add city + state.` };
   }
   if (to.lat == null || to.lng == null) {
-    return { ...empty, error: `Not in US/CA/MX: ${toQuery}` };
+    return { ...empty, error: `Could not find "${toQuery}" in US/CA/MX. Add city + state.` };
   }
   // Second engine cross-check, in parallel: OSRM public demo (car profile —
   // ignores truck limits, so it only checks miles/time plausibility).
@@ -625,7 +703,7 @@ async function computeRoute(
           },
         },
         directions_options: { units: "miles" },
-        alternates: 2,
+        alternates: 1,
       }),
     });
     const data = (await res.json()) as ValhallaResponse;
@@ -712,7 +790,7 @@ async function fetchJson<T>(url: string, headers: Record<string, string> = {}): 
   try {
     const res = await fetch(url, {
       headers: { ...UA, ...headers },
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(9000),
     });
     if (!res.ok) return null;
     return (await res.json()) as T;
@@ -1191,8 +1269,6 @@ async function weatherAlongRoute(route: Route, settings: Settings): Promise<Weat
 // Found places only — availability is never claimed. Search links in the
 // UI cover areas where OSM has nothing mapped.
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 async function poiSearch(
   query: string,
   lat: number,
@@ -1212,7 +1288,7 @@ async function poiSearch(
       headers: UA,
       signal: AbortSignal.timeout(15000),
     });
-    if (!res.ok) return [];
+    if (!res.ok) return photonPoi(query, lat, lng);
     const data = (await res.json()) as Array<{
       lat: string; lon: string; name?: string; display_name: string;
       address?: { country_code?: string };
@@ -1226,6 +1302,44 @@ async function poiSearch(
         milesAway: Number(haversineMiles([lng, lat], [Number(d.lon), Number(d.lat)]).toFixed(1)),
       }))
       .filter((poi) => inNorthAmerica(poi.lat, poi.lng))
+      .sort((a, b) => a.milesAway - b.milesAway)
+      .slice(0, 3);
+  } catch {
+    return photonPoi(query, lat, lng);
+  }
+}
+
+async function photonPoi(query: string, lat: number, lng: number): Promise<Poi[]> {
+  try {
+    const params = new URLSearchParams({
+      q: query,
+      limit: "10",
+      lat: String(lat),
+      lon: String(lng),
+      bbox: `${lng - 0.55},${lat - 0.42},${lng + 0.55},${lat + 0.42}`,
+    });
+    const res = await fetch(`https://photon.komoot.io/api/?${params}`, {
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      features?: Array<{
+        geometry?: { coordinates?: [number, number] };
+        properties?: { name?: string; countrycode?: string };
+      }>;
+    };
+    return (data.features ?? [])
+      .filter((f) => ALLOWED_COUNTRIES.has((f.properties?.countrycode ?? "").toLowerCase()))
+      .map((f) => {
+        const [plng, plat] = f.geometry?.coordinates ?? [0, 0];
+        return {
+          name: f.properties?.name || query,
+          lat: plat,
+          lng: plng,
+          milesAway: Number(haversineMiles([lng, lat], [plng, plat]).toFixed(1)),
+        };
+      })
+      .filter((poi) => poi.lat !== 0 && inNorthAmerica(poi.lat, poi.lng))
       .sort((a, b) => a.milesAway - b.milesAway)
       .slice(0, 3);
   } catch {
@@ -1266,13 +1380,11 @@ async function routeStops(route: Route): Promise<StopArea[]> {
         : country === "ca"
           ? { truck: "truck stop", rest: "service centre", weigh: "weigh station" }
           : { truck: "truck stop", rest: "rest area", weigh: "weigh station" };
-    // Nominatim asks for ~1 request/second; keep it sequential and light.
-    const truckStops = await poiSearch(queries.truck, lat, lng);
-    await sleep(1100);
-    const restAreas = await poiSearch(queries.rest, lat, lng);
-    await sleep(1100);
-    const weigh = await poiSearch(queries.weigh, lat, lng);
-    await sleep(1100);
+    const [truckStops, restAreas, weigh] = await Promise.all([
+      poiSearch(queries.truck, lat, lng),
+      poiSearch(queries.rest, lat, lng),
+      poiSearch(queries.weigh, lat, lng),
+    ]);
     const parking = [...truckStops, ...restAreas]
       .filter((poi, idx, arr) => arr.findIndex((x) => x.name === poi.name) === idx)
       .sort((a, b) => a.milesAway - b.milesAway)
