@@ -25,7 +25,7 @@ const REPLACEMENTS = {
     // Layers menu: real Satellite option (Esri) in this build.
     [
       `{ value: "grayscale", label: "Grayscale", note: "Route stands out" },`,
-      `{ value: "grayscale", label: "Grayscale", note: "Route stands out" },\n    { value: "satellite", label: "Satellite", note: "Esri imagery" },`,
+      `{ value: "grayscale", label: "Grayscale", note: "Route stands out" },\n    { value: "satellite", label: "Satellite", note: "" },`,
     ],
     [
       `aria-label="Map view: Regular, Light, Dark, or Grayscale"`,
@@ -40,6 +40,25 @@ const REPLACEMENTS = {
       `baseStyle={mapStyle === "grayscale" ? "grayscale" : light ? "light" : "dark"}`,
       `baseStyle={mapStyle === "satellite" ? "satellite" : mapStyle === "grayscale" ? "grayscale" : light ? "light" : "dark"}`,
     ],
+    // Top to bottom on iPhone: exact viewport, no bottom gap.
+    [
+      `"calc(100dvh - var(--header-height, 0px) - max(var(--bottom-padding, 0px), var(--twsa-safe-area-inset-bottom, 0px)))"`,
+      `"100dvh"`,
+    ],
+    // Sheet fills top to bottom (small map peek under the notch).
+    [`const sheetH = panelOpen ? "82dvh" : "0px";`,
+     `const sheetH = panelOpen ? "calc(100dvh - env(safe-area-inset-top, 0px) - 8px)" : "0px";`],
+    [`h-[82dvh]`, `h-[calc(100dvh-env(safe-area-inset-top,0px)-8px)] md:h-auto`],
+    [`<span className="block text-[13px] text-[var(--dim)]">{opt.note}</span>`, ``],
+    // Plain labels, only needed words.
+    [`{ value: "auto", label: "Regular", note: "Follows phone" },`,
+     `{ value: "auto", label: "Map", note: "" },`],
+    [`{ value: "light", label: "Light", note: "Regular, bright" },`,
+     `{ value: "light", label: "Light", note: "" },`],
+    [`{ value: "dark", label: "Dark", note: "Regular, night" },`,
+     `{ value: "dark", label: "Dark", note: "" },`],
+    [`{ value: "grayscale", label: "Grayscale", note: "Route stands out" },`,
+     `{ value: "grayscale", label: "Gray", note: "" },`],
     // Settings map segmented control gains Satellite.
     [
       `{([\"auto\", \"light\", \"dark\", \"grayscale\"] as const).map((m) => (`,
@@ -176,6 +195,9 @@ const html = `<!doctype html>
 <title>Preplan</title>
 <meta name="description" content="Truck route, weather, hours, parking, pay. USA, Canada, Mexico." />
 <meta name="theme-color" content="#000000" />
+<link rel="preconnect" href="https://tile.openstreetmap.org" />
+<link rel="preconnect" href="https://server.arcgisonline.com" />
+<style>html{touch-action:manipulation;-webkit-text-size-adjust:100%}</style>
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

@@ -5,10 +5,30 @@
 
 /* Standalone layout: no Muse header/safe-area chrome. */
 html, body, [data-generated-space-root], .hatch-space-root {
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
   margin: 0;
   overscroll-behavior: none;
 }
+body { position: fixed; inset: 0; width: 100%; overflow: hidden; }
+/* No lag on iPhone: backdrop blur over a moving map is the main cost.
+   Solid near-opaque surfaces paint once; no blur, no saturate. */
+:root { --glass: rgba(255,255,255,0.96); }
+@media (prefers-color-scheme: dark) { :root { --glass: rgba(28,28,30,0.96); } }
+.glass, .leaflet-top.leaflet-right .leaflet-control-zoom {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* Top to bottom, clear of notch / home bar. */
+.top-3 { top: calc(12px + env(safe-area-inset-top, 0px)) !important; }
+.top-16 { top: calc(64px + env(safe-area-inset-top, 0px)) !important; }
+.bottom-5 { bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important; }
+[data-panel] { will-change: transform; contain: layout style; }
+[data-panel] [class*="overflow-y-auto"] { -webkit-overflow-scrolling: touch; }
+/* Delete noise: tiny legal credit only, no pill, no shadow. */
+.leaflet-control-attribution { background: transparent !important; box-shadow: none; opacity: .65; }
+.leaflet-fade-anim .leaflet-tile, .leaflet-zoom-anim .leaflet-zoom-animated { transition: none !important; }
+.preplan-gray .leaflet-tile-pane { filter: grayscale(1); }
 
 /* Leaflet panes sit at z-index 200–700 and its controls at 1000, far
    above the app UI's Tailwind z-10…z-40 (written for the Muse map).
@@ -25,13 +45,11 @@ html, body, [data-generated-space-root], .hatch-space-root {
    locate (44px, top-3 right-3), zoom +/− group under it at the same
    12px right edge, view button below — one aligned rail. */
 .leaflet-top.leaflet-right .leaflet-control-zoom {
-  margin: 64px 12px 0 0;
+  margin: calc(64px + env(safe-area-inset-top, 0px)) 12px 0 0;
   border: none;
   border-radius: 22px;
   overflow: hidden;
   background: var(--glass);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
   box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
 }
 .leaflet-control-zoom a {
@@ -58,10 +76,7 @@ html, body, [data-generated-space-root], .hatch-space-root {
 .leaflet-control-attribution a {
   color: var(--dim) !important;
 }
-.leaflet-bottom {
-  margin-bottom: calc(var(--sheet-h, 0px) + 2px);
-  transition: margin-bottom 0.38s cubic-bezier(0.32, 0.72, 0, 1);
-}
+.leaflet-bottom { margin-bottom: calc(var(--sheet-h, 0px) + env(safe-area-inset-bottom, 0px) + 2px); }
 @media (min-width: 768px) {
   .leaflet-bottom {
     margin-bottom: 0;
@@ -84,7 +99,4 @@ html, body, [data-generated-space-root], .hatch-space-root {
 .preplan-marker {
   background: transparent;
   border: none;
-}
-.preplan-tiles-gray {
-  filter: grayscale(1);
 }

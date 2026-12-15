@@ -81,6 +81,12 @@ export function MapViewer(props: {
         zoomControl: true,
         attributionControl: true,
         worldCopyJump: true,
+        // Smooth on iPhone: no tile fade / zoom animation repaint,
+        // canvas route line, tiles load when movement settles.
+        fadeAnimation: false,
+        zoomAnimation: false,
+        markerZoomAnimation: false,
+        preferCanvas: true,
       });
       map.zoomControl.setPosition("topright");
       // Bottom-left: bottom-right collides with the zoom rail when the
@@ -107,6 +113,7 @@ export function MapViewer(props: {
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    hostRef.current?.classList.toggle("preplan-gray", style === "grayscale");
     const layers = TILES[style] ?? TILES.light!;
     if (tileRef.current) tileRef.current.remove();
     const group = L.layerGroup();
@@ -114,7 +121,9 @@ export function MapViewer(props: {
       L.tileLayer(cfg.url, {
         attribution: cfg.attribution,
         maxZoom: cfg.maxZoom,
-        className: style === "grayscale" ? "preplan-tiles-gray" : "",
+        keepBuffer: 1,
+        updateWhenIdle: true,
+        updateWhenZooming: false,
       }).addTo(group);
     }
     tileRef.current = group.addTo(map);
@@ -149,6 +158,7 @@ export function MapViewer(props: {
           lineCap: "round",
           lineJoin: "round",
           interactive: false,
+          smoothFactor: 2,
         }).addTo(group);
       }
     }
