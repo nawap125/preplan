@@ -58,7 +58,7 @@ const REPLACEMENTS = {
     [`{ value: "dark", label: "Dark", note: "Regular, night" },`,
      `{ value: "dark", label: "Dark", note: "" },`],
     [`{ value: "grayscale", label: "Grayscale", note: "Route stands out" },`,
-     `{ value: "grayscale", label: "Gray", note: "" },`],
+     `{ value: "grayscale", label: "Clean", note: "" },`],
     // Settings map segmented control gains Satellite.
     [
       `{([\"auto\", \"light\", \"dark\", \"grayscale\"] as const).map((m) => (`,
@@ -66,11 +66,11 @@ const REPLACEMENTS = {
     ],
     [
       `{m === \"auto\" ? \"Regular\" : m === \"grayscale\" ? \"Gray\" : m}`,
-      `{m === \"auto\" ? \"Regular\" : m === \"grayscale\" ? \"Gray\" : m === \"satellite\" ? \"Sat\" : m}`,
+      `{m === \"auto\" ? \"Regular\" : m === \"grayscale\" ? \"Clean\" : m === \"satellite\" ? \"Sat\" : m}`,
     ],
     [
       `Views switch in the app (layers button). Satellite imagery isn't available in the Muse map.`,
-      `Views switch in the app (layers button). Satellite is Esri World Imagery.`,
+      `Views switch in the app (layers button). Highways and state/city names show in every view except Clean. Satellite is Esri World Imagery.`,
     ],
     // Sources: news is official feeds only here (no web-search API).
     [`count: "3+ live families"`, `count: "official feeds"`],
@@ -81,11 +81,11 @@ const REPLACEMENTS = {
     // Sources: map views incl. satellite.
     [
       `["Regular / Light / Dark / Grayscale", "", "Switch in the app, layers button"],`,
-      `["Regular / Light / Dark / Grayscale / Satellite", "", "Switch in the app, layers button"],`,
+      `["Regular / Light / Dark / Clean / Satellite", "", "Highways + state/city names; Clean has no names"],`,
     ],
     [
       `["Satellite", "", "Unavailable in the Muse map"],`,
-      `["Satellite (Esri)", "https://www.esri.com", "World Imagery tiles"],\n      ["Basemap (OSM / Esri)", "https://www.openstreetmap.org/copyright", "Keyless Regular / Light / Dark / Grayscale"],`,
+      `["Satellite (Esri)", "https://www.esri.com", "World Imagery tiles"],\n      ["Basemap (OSM / Esri)", "https://www.openstreetmap.org/copyright", "Keyless; Esri highways + state/city labels"],`,
     ],
     [
       `limit: "Map views toggle inside Preplan. Satellite imagery is not available in the Muse map, so there is no satellite handoff. Reviews/ratings are not pulled into the app.",`,

@@ -25,33 +25,69 @@ interface Overlay {
 
 // Keyless only: no API key, no account. CARTO basemaps now watermark
 // "API KEY REQUIRED" without a key, so they are deleted, not configured.
-const OSM = {
+//
+// Highways highlighted + state/city names in every style except one:
+// "grayscale" is the Clean style — light gray base + highlighted
+// highways/shields only, no state or city names, route stands out.
+// Esri reference overlays (keyless) supply what the plain bases lack:
+// World_Transportation = highways/roads/shields, World_Boundaries_
+// and_Places = state + city names. The dark-gray reference layer was
+// deleted: its labels were faint and state names were missing.
+// className filters (theme.css) boost highway color / label contrast.
+interface TileCfg {
+  url: string;
+  attribution: string;
+  maxZoom: number;
+  className?: string;
+}
+const esri = (service: string) =>
+  `https://server.arcgisonline.com/ArcGIS/rest/services/${service}/MapServer/tile/{z}/{y}/{x}`;
+const OSM: TileCfg = {
   url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   maxZoom: 19,
+  className: "preplan-tiles-boost",
 };
-const ESRI_DARK = [
-  {
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
-    attribution: "Esri, HERE, Garmin, FAO, NOAA, USGS",
-    maxZoom: 16,
-  },
-  {
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
-    attribution: "",
-    maxZoom: 16,
-  },
-];
-const TILES: Record<string, Array<{ url: string; attribution: string; maxZoom: number }>> = {
+const HIGHWAYS: TileCfg = {
+  url: esri("Reference/World_Transportation"),
+  attribution: "",
+  maxZoom: 19,
+  className: "preplan-tiles-highways",
+};
+const LABELS: TileCfg = {
+  url: esri("Reference/World_Boundaries_and_Places"),
+  attribution: "",
+  maxZoom: 19,
+};
+const TILES: Record<string, TileCfg[]> = {
+  // OSM already names states/cities; boost makes highways pop.
   light: [OSM],
-  dark: ESRI_DARK,
-  grayscale: [OSM],
+  dark: [
+    {
+      url: esri("Canvas/World_Dark_Gray_Base"),
+      attribution: "Esri, HERE, Garmin, FAO, NOAA, USGS",
+      maxZoom: 16,
+    },
+    HIGHWAYS,
+    LABELS,
+  ],
+  // Clean: no state/city names, highways still highlighted.
+  grayscale: [
+    {
+      url: esri("Canvas/World_Light_Gray_Base"),
+      attribution: "Esri, HERE, Garmin, FAO, NOAA, USGS",
+      maxZoom: 16,
+    },
+    HIGHWAYS,
+  ],
   satellite: [
     {
-      url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      url: esri("World_Imagery"),
       attribution: "Esri, Maxar, Earthstar Geographics",
       maxZoom: 19,
     },
+    HIGHWAYS,
+    LABELS,
   ],
 };
 
@@ -121,6 +157,7 @@ export function MapViewer(props: {
       L.tileLayer(cfg.url, {
         attribution: cfg.attribution,
         maxZoom: cfg.maxZoom,
+        className: cfg.className,
         keepBuffer: 1,
         updateWhenIdle: true,
         updateWhenZooming: false,

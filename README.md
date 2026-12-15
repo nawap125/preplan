@@ -60,7 +60,11 @@ keys/licenses; the app shows them per layer under Settings → Sources.
 - Fuel: EIA weekly diesel (US + regions); FRED republication as a check.
 - Map views toggle inside the app (Regular/Light/Dark/Grayscale, plus
   Satellite in the standalone build via Esri World Imagery; the Muse
-  map has no satellite).
+  map has no satellite). In the standalone build highways are
+  highlighted and state/city names show in every view except Clean
+  (the former Gray view: highways/shields only, no names), using
+  keyless Esri World Transportation + World Boundaries and Places
+  reference overlays on Dark/Satellite/Clean and boosted OSM on Light.
 - Links only (no data pulled): Google Maps (directions, reviews), Apple
   Maps, FHWA road conditions, NRCan diesel, FMCSA hours summary.
 

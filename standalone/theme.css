@@ -28,7 +28,12 @@ body { position: fixed; inset: 0; width: 100%; overflow: hidden; }
 /* Delete noise: tiny legal credit only, no pill, no shadow. */
 .leaflet-control-attribution { background: transparent !important; box-shadow: none; opacity: .65; }
 .leaflet-fade-anim .leaflet-tile, .leaflet-zoom-anim .leaflet-zoom-animated { transition: none !important; }
-.preplan-gray .leaflet-tile-pane { filter: grayscale(1); }
+/* Highways highlighted, names clear: boost tile color/contrast.
+   OSM (Light): red/orange highways + dark labels stand out.
+   Esri transportation overlay (Dark/Satellite/Clean): tan highway
+   lines become strong orange. Clean style has no name labels. */
+.preplan-tiles-boost { filter: saturate(1.7) contrast(1.08); }
+.preplan-tiles-highways { filter: saturate(3) contrast(1.25) brightness(1.1); }
 
 /* Leaflet panes sit at z-index 200–700 and its controls at 1000, far
    above the app UI's Tailwind z-10…z-40 (written for the Muse map).
