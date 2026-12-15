@@ -1,0 +1,29 @@
+# Personal data — never publish
+app.db
+app.db-shm
+app.db-wal
+blobs/
+*.backup.json
+preplan-backup*.json
+
+# Secrets / local config
+.env
+.env.*
+!.env.example
+
+# Build output / tooling
+node_modules/
+.bun-cache/
+client/dist/
+client/dist-cvm/
+server/dist/
+*.tsbuildinfo
+*.tsbuildinfo.client
+*.tsbuildinfo.server
+.space-build/
+.space-build-cvm/
+.harness/
+audits/
+
+# OS / editor
+.DS_Store

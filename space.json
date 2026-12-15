@@ -1,0 +1,7 @@
+{
+  "description": "Preplan: truck route, weather, hours, parking, pay. USA, Canada, Mexico.",
+  "entry": "client/dist/index.html",
+  "name": "Preplan",
+  "runtime": "typescript",
+  "slug": "truck-map"
+}

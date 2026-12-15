@@ -1,0 +1,214 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Apple system colors. Light is the default; dark follows the system. */
+:root {
+  color-scheme: light;
+  --bg: #f2f2f7;
+  --surface: #ffffff;
+  --surface2: #f2f2f7;
+  --fill: rgba(120, 120, 128, 0.12);
+  --fill-strong: rgba(120, 120, 128, 0.2);
+  --glass: rgba(255, 255, 255, 0.82);
+  --text: #000000;
+  --dim: #6d6d72;
+  --border: rgba(60, 60, 67, 0.14);
+  --accent: #007aff;
+  --on-accent: #ffffff;
+  --route: #007aff;
+  --danger: #d70015;
+  --danger-fill: #ff3b30;
+  --ok: #248a3d;
+  --ok-fill: #34c759;
+  --warn: #c93400;
+  --warn-fill: #ff9500;
+  --radius: 16px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface2);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --surface2: #2c2c2e;
+    --fill: rgba(120, 120, 128, 0.24);
+    --fill-strong: rgba(120, 120, 128, 0.32);
+    --glass: rgba(28, 28, 30, 0.78);
+    --text: #ffffff;
+    --dim: #98989f;
+    --border: rgba(84, 84, 88, 0.55);
+    --accent: #0a84ff;
+    --on-accent: #ffffff;
+    --route: #409cff;
+    --danger: #ff453a;
+    --danger-fill: #ff453a;
+    --ok: #30d158;
+    --ok-fill: #30d158;
+    --warn: #ff9f0a;
+    --warn-fill: #ff9f0a;
+  }
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+    Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Translucent material, like an Apple Maps sheet / floating control. */
+.glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.75rem;
+  }
+  button {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
+  }
+  button:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  input, textarea, select {
+    outline: none;
+  }
+  input:focus, textarea:focus, select:focus {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+}
+
+/* Right-side control rail: locate (44px, top-3 right-3), then the map's
+   zoom +/− group enlarged to the same 44px width and 12px right edge,
+   then the view button below it in App.tsx. One aligned rail, every
+   target at least 44px, easy on a phone. */
+.maplibregl-ctrl-top-right .maplibregl-ctrl {
+  margin: 64px 12px 0 0;
+}
+.maplibregl-ctrl-group {
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+}
+.maplibregl-ctrl-group:not(:empty) {
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+}
+.maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+}
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--border);
+}
+@media (prefers-color-scheme: dark) {
+  /* Zoom glyphs ship dark; invert them on the dark glass rail. */
+  .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+    filter: invert(1);
+  }
+}
+
+/* Keep the map's own controls (attribution, zoom) clear of the sheet so the
+   attribution stays visible above it, the way Apple Maps floats it. */
+.maplibregl-ctrl-bottom-right,
+.maplibregl-ctrl-bottom-left {
+  margin-bottom: calc(var(--sheet-h, 0px) + 2px);
+  transition: margin-bottom 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+}
+@media (min-width: 768px) {
+  .maplibregl-ctrl-bottom-right,
+  .maplibregl-ctrl-bottom-left {
+    margin-bottom: 0;
+  }
+}
+
+/* Soft pulse on the current-location halo, like Apple Maps. */
+@keyframes locate-pulse {
+  0% { transform: scale(0.55); opacity: 0.9; }
+  70% { transform: scale(1); opacity: 0.25; }
+  100% { transform: scale(1); opacity: 0.25; }
+}
+.locate-halo {
+  animation: locate-pulse 2.4s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Panel/popup entrances: transform + opacity only, short and quiet.
+   The reduced-motion block above collapses these to instant. */
+@keyframes view-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.96) translateY(-4px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.anim-view { animation: view-in 0.28s cubic-bezier(0.32, 0.72, 0, 1); }
+.anim-fade-up { animation: fade-up 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
+.anim-pop {
+  animation: pop-in 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+  transform-origin: top right;
+}

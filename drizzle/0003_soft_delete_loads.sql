@@ -1,0 +1,1 @@
+ALTER TABLE loads ADD COLUMN deleted_at INTEGER;

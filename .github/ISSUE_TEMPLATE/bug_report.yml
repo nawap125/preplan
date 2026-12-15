@@ -1,0 +1,62 @@
+name: Bug report
+description: Something in Preplan is broken or wrong
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do not paste real dispatch messages,
+        load numbers, addresses, or other private load details — describe
+        the problem with example cities instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, and what went wrong?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Preplan
+        2. Tap +
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Map / route
+        - Paste / decode
+        - Weather
+        - Hours / ETA
+        - Parking / fuel / weigh stops
+        - Road news
+        - Pay / verdict
+        - Settings / backup / restore
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: "e.g. iPhone 15, Safari / Android, Chrome / desktop, Firefox"
+    validations:
+      required: true
+  - type: input
+    id: route-example
+    attributes:
+      label: Example route (optional, no private details)
+      placeholder: "e.g. Dunn, NC to Kansas City, MO"
