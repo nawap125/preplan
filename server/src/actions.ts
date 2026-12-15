@@ -2047,15 +2047,28 @@ function cityStateIn(text: string): string | null {
       return `${cleaned.replace(/\b\w/g, (c) => c.toUpperCase())}, ${code}`;
     }
   }
+  // No-comma form: "Dunn NC", "Kansas City MO" (state code uppercase).
+  const re2 = /\b([A-Z][A-Za-z.'-]*(?: [A-Z][A-Za-z.'-]*){0,3}) ([A-Z]{2})\b/g;
+  while ((m = re2.exec(text)) !== null) {
+    const city = (m[1] ?? "").trim();
+    const code = (m[2] ?? "").toUpperCase();
+    if (REGION_CODES.has(code) && city.length >= 2 && !/^(PU|DEL)$/.test(city)) {
+      const cleaned = city.replace(/^(?:PU|PICKUP|DEL|DELIVERY|DEST|DESTINATION|SHIPPER|CONSIGNEE|RECEIVER|ORIGIN)\s+/i, "");
+      return `${cleaned}, ${code}`;
+    }
+  }
   return null;
 }
 function labeledSegment(message: string, labels: string[]): string | null {
   const pattern = new RegExp(
-    `(?:^|[\\n;|•·-])\\s*(?:${labels.join("|")})\\b[^:\\n]{0,24}[:\\-]?\\s*([^\\n;|]{0,180})`,
+    `(?:^|[\\n;|]|\\s)(?:${labels.join("|")})\\b\\s*[:\\-]?\\s*([^\\n;|]{0,180})`,
     "i",
   );
   const m = message.match(pattern);
-  return m?.[1]?.trim() || null;
+  const seg = m?.[1]?.trim();
+  if (!seg) return null;
+  // One-line messages: cut the segment at the next label.
+  return seg.split(/\b(?:PU|PICKUP|DEL|DELIVERY|DEST|DESTINATION|CONSIGNEE|RECEIVER)\b/i)[0]?.trim() || seg;
 }
 function fillMissingPlaces(message: string, decoded: Decoded): Decoded {
   const out = { ...decoded };
