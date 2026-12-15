@@ -79,7 +79,7 @@ Live at https://nawap125.github.io/preplan/ (GitHub Pages: deploy
 from branch `main`, folder `/docs`; `standalone/pages-workflow.yml`
 is an equivalent Actions deploy if you prefer). Same client and route/weather/stops
 logic as the Muse build, with the runtime pieces replaced in
-`standalone/shims/`: Leaflet map (CARTO/OSM basemap, Esri satellite —
+`standalone/shims/`: Leaflet map (keyless OSM/Esri basemap and satellite, no API key —
 satellite works in this build), localStorage instead of SQLite, an
 on-device regex parser instead of AI dispatch extraction (paste is
 never sent out; check the decoded places/pay and edit if a messy

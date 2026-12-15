@@ -66,11 +66,11 @@ const REPLACEMENTS = {
     ],
     [
       `["Satellite", "", "Unavailable in the Muse map"],`,
-      `["Satellite (Esri)", "https://www.esri.com", "World Imagery tiles"],\n      ["Basemap (CARTO / OSM)", "https://carto.com/attributions", "Regular / Light / Dark / Grayscale"],`,
+      `["Satellite (Esri)", "https://www.esri.com", "World Imagery tiles"],\n      ["Basemap (OSM / Esri)", "https://www.openstreetmap.org/copyright", "Keyless Regular / Light / Dark / Grayscale"],`,
     ],
     [
       `limit: "Map views toggle inside Preplan. Satellite imagery is not available in the Muse map, so there is no satellite handoff. Reviews/ratings are not pulled into the app.",`,
-      `limit: "Map views toggle inside Preplan (Leaflet; CARTO/OSM basemap, Esri satellite). Reviews/ratings are not pulled into the app.",`,
+      `limit: "Map views toggle inside Preplan (Leaflet; keyless OSM/Esri basemap and satellite, no API key). Reviews/ratings are not pulled into the app.",`,
     ],
     // Privacy: on-phone parser, no app server, satellite available.
     [

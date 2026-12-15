@@ -1,5 +1,5 @@
 // Standalone replacement for @hatch/space-sdk/map (MapViewer), built on
-// Leaflet + OpenStreetMap/CARTO/Esri tiles. Same props the app already
+// Leaflet + keyless OpenStreetMap/Esri tiles. Same props the app already
 // passes: places, GeoJSON line overlays, baseStyle, center/zoom,
 // onSelectPlace(null) for a plain map tap, and a DOM marker factory.
 // Satellite works here (Esri World Imagery) — unlike the Muse map.
@@ -23,27 +23,36 @@ interface Overlay {
   }>;
 }
 
-const TILES: Record<string, { url: string; attribution: string; maxZoom: number }> = {
-  light: {
-    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    maxZoom: 20,
+// Keyless only: no API key, no account. CARTO basemaps now watermark
+// "API KEY REQUIRED" without a key, so they are deleted, not configured.
+const OSM = {
+  url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  maxZoom: 19,
+};
+const ESRI_DARK = [
+  {
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Esri, HERE, Garmin, FAO, NOAA, USGS",
+    maxZoom: 16,
   },
-  dark: {
-    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    maxZoom: 20,
+  {
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+    attribution: "",
+    maxZoom: 16,
   },
-  grayscale: {
-    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    maxZoom: 20,
-  },
-  satellite: {
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    attribution: "Esri, Maxar, Earthstar Geographics",
-    maxZoom: 19,
-  },
+];
+const TILES: Record<string, Array<{ url: string; attribution: string; maxZoom: number }>> = {
+  light: [OSM],
+  dark: ESRI_DARK,
+  grayscale: [OSM],
+  satellite: [
+    {
+      url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      attribution: "Esri, Maxar, Earthstar Geographics",
+      maxZoom: 19,
+    },
+  ],
 };
 
 export function MapViewer(props: {
@@ -60,7 +69,7 @@ export function MapViewer(props: {
   const hostRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
-  const tileRef = useRef<L.TileLayer | null>(null);
+  const tileRef = useRef<L.LayerGroup | null>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
 
@@ -95,13 +104,19 @@ export function MapViewer(props: {
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const cfg = TILES[style] ?? TILES.light!;
+    const layers = TILES[style] ?? TILES.light!;
     if (tileRef.current) tileRef.current.remove();
-    tileRef.current = L.tileLayer(cfg.url, {
-      attribution: cfg.attribution,
-      maxZoom: cfg.maxZoom,
-      className: style === "grayscale" ? "preplan-tiles-gray" : "",
-    }).addTo(map);
+    const group = L.layerGroup();
+    for (const cfg of layers) {
+      L.tileLayer(cfg.url, {
+        attribution: cfg.attribution,
+        maxZoom: cfg.maxZoom,
+        className: style === "grayscale" ? "preplan-tiles-gray" : "",
+      }).addTo(group);
+    }
+    tileRef.current = group.addTo(map);
+    layerRef.current?.eachLayer((layer) => (layer as L.Path).bringToFront?.());
+    group.eachLayer((layer) => (layer as L.TileLayer).bringToBack());
   }, [style]);
 
   const placesKey = JSON.stringify(props.places);
