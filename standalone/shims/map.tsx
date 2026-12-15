@@ -83,6 +83,9 @@ export function MapViewer(props: {
         worldCopyJump: true,
       });
       map.zoomControl.setPosition("topright");
+      // Bottom-left: bottom-right collides with the zoom rail when the
+      // sheet lifts it, and with the round + button when closed.
+      map.attributionControl.setPosition("bottomleft");
       map.attributionControl.setPrefix(false);
       map.setView([40, -100], 4);
       map.on("click", () => propsRef.current.onSelectPlace?.(null));

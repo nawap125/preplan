@@ -10,6 +10,17 @@ html, body, [data-generated-space-root], .hatch-space-root {
   overscroll-behavior: none;
 }
 
+/* Leaflet panes sit at z-index 200–700 and its controls at 1000, far
+   above the app UI's Tailwind z-10…z-40 (written for the Muse map).
+   Without this, tiles paint over every button and the panel on iPhone
+   Safari — invisible but still tappable through Leaflet's
+   pointer-events:none panes. Raise the app layers above Leaflet,
+   keeping their relative order: panel < rail/settings < toast < + . */
+.z-10 { z-index: 1010; }
+.z-20 { z-index: 1020; }
+.z-30 { z-index: 1030; }
+.z-40 { z-index: 1040; }
+
 /* Leaflet equivalents of the MapLibre control-rail rules in theme.css:
    locate (44px, top-3 right-3), zoom +/− group under it at the same
    12px right edge, view button below — one aligned rail. */
@@ -42,7 +53,7 @@ html, body, [data-generated-space-root], .hatch-space-root {
   color: var(--dim) !important;
   font-size: 10px;
   padding: 1px 6px;
-  border-radius: 8px 0 0 0;
+  border-radius: 0 8px 0 0;
 }
 .leaflet-control-attribution a {
   color: var(--dim) !important;
@@ -54,6 +65,16 @@ html, body, [data-generated-space-root], .hatch-space-root {
 @media (min-width: 768px) {
   .leaflet-bottom {
     margin-bottom: 0;
+  }
+  /* Attribution is bottom-left (clear of zoom rail and the + button);
+     on desktop clear the floating panel card too. */
+  .leaflet-bottom.leaflet-left {
+    margin-left: 428px;
+  }
+}
+@media (min-width: 1280px) {
+  .leaflet-bottom.leaflet-left {
+    margin-left: 468px;
   }
 }
 .leaflet-container {

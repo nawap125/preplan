@@ -1,6 +1,6 @@
 // Preplan offline shell. Network-first for same-origin GETs; cache is offline fallback; bumped by
-// build hash be36c1a0306b. Map tiles and live data still need signal.
-const CACHE = "preplan-be36c1a0306b";
+// build hash e0a9c35d96e0. Map tiles and live data still need signal.
+const CACHE = "preplan-e0a9c35d96e0";
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "./index.html", "./preplan-logo.svg", "./manifest.webmanifest"])).then(() => self.skipWaiting()));
 });
